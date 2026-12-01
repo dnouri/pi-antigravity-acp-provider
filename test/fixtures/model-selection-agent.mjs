@@ -6,15 +6,17 @@ import readline from "node:readline";
 const scenario = process.argv[2] ?? "split";
 // ACP 1.5.2 lists every model's exact IDs, while the thought selector offers
 // only the current model's levels and rejects any other.
-const ladders = scenario === "per-model" ? {
+const ladders = ["per-model", "thoughtless"].includes(scenario) ? {
 	"gemini-4-neon": ["low", "medium", "high", "xhigh"],
 	"gemini-4-carbon": ["low", "medium", "high"],
 	"gemini-3.8-flash": ["low", "medium", "high"],
+	...(scenario === "thoughtless" ? { "gemini-pro-orchestrator": [] } : {}),
 } : undefined;
 const title = (id) => id.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
-const listed = () => Object.entries(ladders ?? {}).flatMap(([base, levels]) =>
-	levels.map((level) => ({ modelId: `${base}-${level}`, name: `${title(base)} (${level === "xhigh" ? "XHigh" : title(level)})` })));
-let model = ladders ? "gemini-3.8-flash" : "gemini-a";
+const listed = () => Object.entries(ladders ?? {}).flatMap(([base, levels]) => levels.length === 0
+	? [{ modelId: base, name: title(base) }]
+	: levels.map((level) => ({ modelId: `${base}-${level}`, name: `${title(base)} (${level === "xhigh" ? "XHigh" : title(level)})` })));
+let model = scenario === "thoughtless" ? "gemini-pro-orchestrator" : ladders ? "gemini-3.8-flash" : "gemini-a";
 let effort = "high";
 let mode = "default";
 const legacy = scenario.startsWith("legacy");
@@ -27,7 +29,7 @@ const modelIds = ladders ? Object.keys(ladders) : ["gemini-a", "gemini-b", ...(s
 const configOptions = () => [
 	{ id: "model", name: "Model", category: "model", type: "select", currentValue: model,
 		options: [{ group: "google", name: "Google", options: values(modelIds) }] },
-	...(!legacy && !(scenario === "disappearing" && model === "gemini-b") ? [{
+	...(!legacy && !(ladders && levels().length === 0) && !(scenario === "disappearing" && model === "gemini-b") ? [{
 		id: thoughtId, name: "Thinking", type: "select", currentValue: effort,
 		...(["thinking-alias", "thought-alias"].includes(scenario) ? {} : { category: "thought_level" }),
 		options: [{ group: "levels", name: "Levels", options: values(levels()) }],
@@ -36,7 +38,7 @@ const configOptions = () => [
 		options: values(["default", "auto_edit", "yolo"]) },
 ];
 const sessionState = () => ({ configOptions: configOptions(),
-	...(ladders ? { models: { currentModelId: `${model}-${effort}`, availableModels: listed() } } : {}) });
+	...(ladders ? { models: { currentModelId: levels().length > 0 ? `${model}-${effort}` : model, availableModels: listed() } } : {}) });
 const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
 const reply = (id, result) => send({ jsonrpc: "2.0", id, result });
 for await (const line of readline.createInterface({ input: process.stdin })) {

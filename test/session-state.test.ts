@@ -239,9 +239,10 @@ describe("per-model inventories", () => {
 		expect(sessionModels(state)).toEqual({ currentModelId: "gemini-pro-orchestrator", availableModels: list1518 });
 	});
 
-	it("leaves qualified IDs to the legacy selection method when no thought selector exists", () => {
+	it("uses the list to select a base before its thought selector appears", () => {
 		const state = selectSession({ bases: bases1518, current: "gemini-pro-orchestrator", list: list1518 });
-		expect(splitSessionModelId(state, "gemini-4-neon-xhigh")).toBeUndefined();
+		expect(splitSessionModelId(state, "gemini-4-neon-xhigh")).toEqual({ base: "gemini-4-neon", effort: "xhigh" });
+		expect(splitSessionModelId(state, "gemini-pro-orchestrator")).toBeUndefined();
 	});
 
 	it("accepts a non-current model level named by the live thought selector", () => {
@@ -273,6 +274,16 @@ describe("per-model inventories", () => {
 		expect(sessionModels(echoed)).toEqual({ currentModelId: "gemini-4-neon-xhigh", availableModels: listed(perModel) });
 		const incomplete = selectSession({ bases, current: "gemini-3.8-flash-high", levels: threeLevels, list: without("gemini-3.8-flash-low") });
 		expect(sessionModels(incomplete)?.availableModels).toEqual(crossProduct(bases, threeLevels));
+	});
+
+	it("keeps an exact native ID when its selector value precedes the matching base", () => {
+		const state = selectSession({ bases: ["gemini-a-low", "gemini-a"], current: "gemini-a", levels: ["low", "high"] });
+		expect(sessionModels(state)?.availableModels).toEqual([
+			{ modelId: "gemini-a-low", name: "gemini-a-low" },
+			{ modelId: "gemini-a-high", name: "gemini-a (high)" },
+		]);
+		expect(splitSessionModelId(state, "gemini-a-low")).toBeUndefined();
+		expect(splitSessionModelId(state, "gemini-a-high")).toEqual({ base: "gemini-a", effort: "high" });
 	});
 
 	it("keeps a selector value that already names a whole ID whole, beside split variants", () => {
