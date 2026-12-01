@@ -146,8 +146,12 @@ function synthesizedInventory(options: SessionConfigSelectOption[], levels: Sess
 			continue;
 		}
 		for (const level of levels) {
-			inventory.set(`${model.value}-${level.value}`, {
-				info: { modelId: `${model.value}-${level.value}`, name: `${model.name} (${level.name})` },
+			const modelId = `${model.value}-${level.value}`;
+			// Exact values win on either side: preserve an earlier one here, or replace
+			// this generated entry when its exact selector value arrives later.
+			if (inventory.has(modelId)) continue;
+			inventory.set(modelId, {
+				info: { modelId, name: `${model.name} (${level.name})` },
 				selection: { base: model.value, effort: level.value },
 			});
 		}
@@ -172,8 +176,9 @@ function modelInventory(state: SessionState, selector: SelectOption, levels: Ses
 export function splitSessionModelId(state: SessionState, modelId: string): { base: string; effort: string } | undefined {
 	const selector = findSessionSelector(state, "model");
 	const thought = findSessionSelector(state, "thought_level");
-	if (!selector || !thought) return undefined;
-	const selection = modelInventory(state, selector, selectorValues(thought)).get(modelId)?.selection;
+	if (!selector) return undefined;
+	const levels = thought ? selectorValues(thought) : [];
+	const selection = modelInventory(state, selector, levels).get(modelId)?.selection;
 	return selection?.effort === undefined ? undefined : { base: selection.base, effort: selection.effort };
 }
 

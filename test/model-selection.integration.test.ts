@@ -64,6 +64,22 @@ describe("model selection integration", () => {
 		} finally { await acp.close(); log.dispose(); }
 	});
 
+	it("discovers the thought selector after leaving a thought-less model, without the draft method", async () => {
+		const log = requestLog();
+		const acp = connection("thoughtless", { env: log.env });
+		try {
+			const session = await acp.newSession(process.cwd());
+			expect(sessionModels(session)?.currentModelId).toBe("gemini-pro-orchestrator");
+			expect(sessionModels(session)?.availableModels.map((model) => model.modelId)).toContain("gemini-4-neon-xhigh");
+			await acp.setModel(session.sessionId, "gemini-4-neon-xhigh");
+			expect(sessionModels(acp.getSessionState(session.sessionId))?.currentModelId).toBe("gemini-4-neon-xhigh");
+			expect(log.requests().filter((request) => !["initialize", "session/new"].includes(request.method))).toEqual([
+				{ method: "session/set_config_option", configId: "model", value: "gemini-4-neon" },
+				{ method: "session/set_config_option", configId: "thinking_level", value: "xhigh" },
+			]);
+		} finally { await acp.close(); log.dispose(); }
+	});
+
 	it("selects every ID of a per-model list and restores the session without the draft method", async () => {
 		const log = requestLog();
 		const acp = connection("per-model", { env: log.env });
