@@ -126,6 +126,15 @@ function legacyInventory(
 		if (selection.effort === undefined) whole.add(selection.base);
 		else variants.set(selection.base, (variants.get(selection.base) ?? new Set()).add(selection.effort));
 	}
+	// Exact IDs can supply the current base's levels while remaining whole values
+	// for routing. Count that coverage before checking representation and completeness.
+	if (currentBase !== undefined && levels.length > 0) {
+		const offered = variants.get(currentBase) ?? new Set<string>();
+		for (const level of levels) {
+			if (level.length > 0 && whole.has(`${currentBase}-${level}`)) offered.add(level);
+		}
+		if (offered.size > 0) variants.set(currentBase, offered);
+	}
 	const listedOnce = (value: string) => whole.has(value) !== variants.has(value);
 	if (!values.every(listedOnce)) return undefined;
 	// The thought selector offers the current model's levels, so the list must offer it exactly those.

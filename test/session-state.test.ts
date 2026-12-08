@@ -286,6 +286,46 @@ describe("per-model inventories", () => {
 		expect(splitSessionModelId(state, "gemini-a-high")).toEqual({ base: "gemini-a", effort: "high" });
 	});
 
+	it("keeps an explicit inventory when a current level is an exact native ID", () => {
+		const list: AcpModelInfo[] = [
+			{ modelId: "gemini-a-low", name: "Server native low" },
+			{ modelId: "gemini-a-high", name: "Server A high" },
+			{ modelId: "gemini-b-low", name: "Server B low" },
+		];
+		const state = selectSession({ bases: ["gemini-a", "gemini-a-low", "gemini-b"], current: "gemini-a", levels: ["low", "high"], list });
+		expect(sessionModels(state)).toEqual({ currentModelId: "gemini-a-high", availableModels: list });
+		expect(splitSessionModelId(state, "gemini-a-low")).toBeUndefined();
+		expect(splitSessionModelId(state, "gemini-a-high")).toEqual({ base: "gemini-a", effort: "high" });
+		expect(splitSessionModelId(state, "gemini-b-low")).toEqual({ base: "gemini-b", effort: "low" });
+		expect(splitSessionModelId(state, "gemini-b-high")).toBeUndefined();
+	});
+
+	it("keeps an explicit inventory when every current level is an exact native ID", () => {
+		const list: AcpModelInfo[] = [
+			{ modelId: "gemini-a-low", name: "Server native low" },
+			{ modelId: "gemini-a-high", name: "Server native high" },
+			{ modelId: "gemini-b-low", name: "Server B low" },
+		];
+		const state = selectSession({ bases: ["gemini-a", "gemini-a-low", "gemini-a-high", "gemini-b"],
+			current: "gemini-a", levels: ["low", "high"], list });
+		expect(sessionModels(state)).toEqual({ currentModelId: "gemini-a-high", availableModels: list });
+		expect(splitSessionModelId(state, "gemini-a-low")).toBeUndefined();
+		expect(splitSessionModelId(state, "gemini-a-high")).toBeUndefined();
+		expect(splitSessionModelId(state, "gemini-b-high")).toBeUndefined();
+	});
+
+	it("rejects a bare current base beside levels supplied by exact native IDs", () => {
+		const list: AcpModelInfo[] = [
+			{ modelId: "gemini-a", name: "Bare A" },
+			{ modelId: "gemini-a-low", name: "Server native low" },
+			{ modelId: "gemini-a-high", name: "Server native high" },
+			{ modelId: "gemini-b-low", name: "Server B low" },
+		];
+		const state = selectSession({ bases: ["gemini-a", "gemini-a-low", "gemini-a-high", "gemini-b"],
+			current: "gemini-a", levels: ["low", "high"], list });
+		expect(ids(state)).toEqual(["gemini-a-low", "gemini-a-high", "gemini-b-low", "gemini-b-high"]);
+	});
+
 	it("keeps a selector value that already names a whole ID whole, beside split variants", () => {
 		const native: AcpModelInfo = { modelId: "gpt-oss-120b-medium", name: "Server GPT-OSS 120B (Medium)" };
 		const selectors = { bases: ["gemini-4-neon", native.modelId], current: "gemini-4-neon", levels: neonLevels };
