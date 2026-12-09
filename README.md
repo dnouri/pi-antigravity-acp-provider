@@ -53,7 +53,11 @@ Sign in through Google's `agy` CLI first, then start Pi with `AGY_ACP_CLI` set t
 AGY_ACP_CLI="$(command -v agy)" pi
 ```
 
-Select an `antigravity-acp-cli` model in Pi's `/model` picker. The provider runs `agy acp` in the Pi session's working directory and uses the CLI's own credentials without touching Pi's existing `antigravity-acp` login. Use `/antigravity-acp setup` to probe the CLI. This mode only supports ACP's `default` permission policy (ask before sensitive operations); it does not support managed updates, Pi-side quota checks or account changes, or cross-restart ACP session restoration. Pi tools still require HTTP MCP; this backend does not add a stdio bridge.
+Select an `antigravity-acp-cli` model in Pi's `/model` picker. The provider runs `agy acp` in the Pi session's working directory and uses the CLI's own credentials without touching Pi's existing `antigravity-acp` login. Use `/antigravity-acp setup` to probe the CLI. Pi tools use the same authenticated loopback HTTP MCP bridge as the standalone backend. This works on `agy` 1.5.25 even though its ACP handshake doesn't advertise HTTP MCP; no `mcp_config.json` is needed.
+
+Use `/antigravity-acp permissions` to select `default` (ask before sensitive operations), `auto-edit` (agy's `accept-edits` mode), or `yolo` (the provider default; runs `agy acp --dangerously-skip-permissions` to auto-approve tool requests). Switching to or from `yolo` recreates the ACP session so the new process has the right launch flags.
+
+The native backend does not support managed updates, Pi-side quota checks or account changes, or cross-restart ACP session restoration.
 
 The verified standalone runtime remains the default. Unset `AGY_ACP_CLI` to return to it. An invalid explicit CLI path fails rather than falling back to another account or runtime.
 
@@ -154,8 +158,8 @@ A turn that fails with a provider error also carries one entry in the assistant 
 - **Rate limits & quota errors:** Account quota exhaustion and persistent HTTP 429 `RESOURCE_EXHAUSTED` retry loops (beyond 2 retries or 15s of announced retry delay) fail with a `quota` error starting with `Antigravity quota exceeded` so Pi does not auto-retry them.
 - **Refused and over-long prompts:** After a quota error or Antigravity's plain-text context overflow reply (`The input token count exceeds the maximum number of tokens allowed (…)`), the ACP session and its saved record are discarded, so the next turn rebuilds from Pi history instead of appending the same request to the server-side session again. The overflow reply fails the turn as `Antigravity context overflow: …`, which Pi recognizes as a context overflow and compacts.
 - **Slash commands in prompts:** Leading slashes (and `/plan`, `/usage`, `/logout`) are prefixed with an invisible `U+200B` so the ACP server passes them to the model as text rather than intercepting them.
-- **System instructions:** Kept outside truncated history (256 KiB UTF-8 limit); mid-turn instruction changes complete the active prompt and force a fresh session on the next turn.
-- **Steering:** A steer queued during a Pi-handled tool call is sent as the next request, with the tool result kept in history. Tools that run entirely inside Antigravity don't create a Pi tool boundary, so queued messages during those calls wait until the ACP turn returns. To use Pi tool boundaries instead, set `enabledTools` to `[]` and restart Pi. The task must have an equivalent Pi tool exposed through MCP.
+- **System instructions:** Instructions, history, and the current request share a 180,000-byte UTF-8 prompt budget. Only history is trimmed; a prompt that cannot fit the instructions and request intact is rejected. Mid-turn instruction changes complete the active prompt and force a fresh session on the next turn.
+- **Steering:** A steer queued during a Pi-handled tool call cancels the current prompt and becomes the next request in the same Antigravity session, with the tool result included as context. If the session can't be reused, the provider rebuilds it from Pi history. Tools that run entirely inside Antigravity don't create a Pi tool boundary, so queued messages during those calls wait until the ACP turn returns. To use Pi tool boundaries instead, set `enabledTools` to `[]` and restart Pi. The task must have an equivalent Pi tool exposed through MCP.
 
 ## Security boundary
 
